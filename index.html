@@ -8,43 +8,96 @@
 <style>
   :root{
     --neon:#00ffff; --ink:#9dfcff; --txt:#e7fbff; --shadow:#00ffff44;
+    --card-bg: linear-gradient(180deg, rgba(0,15,20,.45), rgba(0,0,0,.55));
+    --gap: 14px;
+    --radius: 16px;
   }
+  * { box-sizing: border-box; }
   html,body{margin:0;height:100%;background:#000;font-family:'Orbitron',sans-serif;color:var(--txt)}
-  .wrap{position:relative; height:100vh; width:100vw; overflow:hidden;}
+
+  /* ===== Layout ใหม่: Grid เต็มจอ มีที่ว่างพอดี ===== */
+  .wrap{
+    min-height:100vh;
+    display:grid;
+    grid-template-rows:auto 1fr;
+    gap: var(--gap);
+    padding: 16px;
+  }
+
   .topbar{
-    position:absolute; left:16px; right:16px; top:16px; z-index:10;
     display:flex; gap:10px; align-items:center; flex-wrap:wrap;
-    background:rgba(0,0,0,.35); border:1px solid var(--neon); border-radius:14px;
+    background:rgba(0,0,0,.35);
+    border:1px solid var(--neon); border-radius:14px;
     box-shadow:0 0 22px var(--shadow) inset, 0 0 24px #00ffff22;
     padding:10px 12px; backdrop-filter:blur(10px);
   }
-  .title{font-size:20px; letter-spacing:1px; text-shadow:0 0 10px var(--neon)}
-  
+  .title{
+    font-size: clamp(16px, 2vw, 22px);
+    letter-spacing:1px; text-shadow:0 0 10px var(--neon)
+  }
+  .topbar .spacer{flex:1}
+
   select,button{
     background:#000; color:var(--ink); border:1px solid var(--neon);
     border-radius:12px; padding:8px 12px; cursor:pointer; text-shadow:0 0 6px var(--neon);
     box-shadow:0 0 12px #00ffff22 inset;
   }
   select:hover,button:hover{box-shadow:0 0 16px #00ffff66 inset, 0 0 12px #00ffff33}
-  #chart{position:absolute; inset:70px 340px 16px 16px; border-radius:16px;}
-  .panel{
-    position:absolute; top:70px; right:16px; bottom:16px; width:310px; z-index:8;
-    background:linear-gradient(180deg, rgba(0,15,20,.45), rgba(0,0,0,.55));
-    border:1px solid var(--neon); border-radius:16px; padding:14px; box-shadow:0 0 24px var(--shadow);
-    display:flex; flex-direction:column; gap:12px;
+  .status{font-size:12px; opacity:.85}
+
+  .content{
+    display:grid;
+    grid-template-columns: 1fr 340px;   /* กราฟกินที่หลัก, พาเนลคงที่ */
+    gap: var(--gap);
+    min-height: 0; /* ให้ลูกหลานยืดเต็มสูงได้ */
   }
+
+  /* การ์ดกราฟ: มีขอบโค้ง เงา และ padding เล็กน้อย */
+  .chartCard{
+    background: rgba(0,0,0,.35);
+    border:1px solid var(--neon);
+    border-radius: var(--radius);
+    box-shadow:0 0 24px var(--shadow);
+    padding:10px;
+    display:flex;
+    min-height:0; /* สำคัญให้ #chart สูงเต็มพื้นที่ที่เหลือ */
+  }
+  #chart{
+    flex:1 1 auto;
+    min-height: 0;
+    height: 100%;
+    border-radius: 12px;
+    overflow:hidden;
+  }
+
+  /* พาเนลข้อมูลด้านขวา: เลื่อนภายในได้ และหายใจพอดี */
+  .panel{
+    background: var(--card-bg);
+    border:1px solid var(--neon); border-radius: var(--radius);
+    box-shadow:0 0 24px var(--shadow);
+    padding:14px;
+    display:flex; flex-direction:column; gap:12px;
+    min-height:0; /* ให้ overflow ทำงาน */
+    overflow:auto;
+  }
+
   .card{border:1px solid #0ff6; border-radius:12px; padding:10px; background:rgba(0,0,0,.35)}
-  .kpi{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .kpi{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px;}
   .kpi .box{border:1px dashed #0ff6; border-radius:10px; padding:10px; text-align:center;}
   .legend{display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12px}
   .legend .row{display:flex; align-items:center; gap:8px;}
   .dot{width:12px; height:12px; border-radius:50%; display:inline-block; box-shadow:0 0 12px currentColor}
   .footer{margin-top:auto; opacity:.8; font-size:12px; text-align:center}
-  .status{font-size:12px; opacity:.8}
-  /* responsive */
-  @media (max-width:1200px){
-    #chart{inset:120px 16px 230px 16px;}
-    .panel{left:16px; right:16px; bottom:16px; top:auto; height:210px; width:auto; flex-direction:row; overflow:auto;}
+
+  /* ===== Responsive: จอแคบ → พาเนลลงล่าง กราฟเด่น ===== */
+  @media (max-width: 1200px){
+    .content{
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr auto;
+    }
+    .panel{
+      max-height: 38vh;   /* ให้พาเนลไม่กินจอเกินไป */
+    }
   }
 </style>
 </head>
@@ -52,7 +105,7 @@
 <div class="wrap">
   <div class="topbar">
     <div class="title">DIGITAL TWIN – BUILDING OVERVIEW</div>
-    <span style="flex:1"></span>
+    <span class="spacer"></span>
     <label>View:</label>
     <select id="view">
       <option value="composite">Composite Score</option>
@@ -66,26 +119,30 @@
     <span id="status" class="status"></span>
   </div>
 
-  <div id="chart"></div>
-
-  <div class="panel">
-    <div class="card">
-      <div style="font-size:14px; opacity:.9;">Selected</div>
-      <div id="sel-title" style="font-size:18px; color:#7DF9FF;">—</div>
-      <div id="sel-desc" style="font-size:14px; opacity:.9;">คลิกที่ชิ้นส่วนของกราฟเพื่อดูรายละเอียด…</div>
+  <div class="content">
+    <div class="chartCard">
+      <div id="chart"></div>
     </div>
 
-    <div class="card">
-      <div style="font-size:14px; margin-bottom:8px;">Quick KPIs</div>
-      <div class="kpi" id="kpis"></div>
-    </div>
+    <aside class="panel">
+      <div class="card">
+        <div style="font-size:14px; opacity:.9;">Selected</div>
+        <div id="sel-title" style="font-size:18px; color:#7DF9FF;">—</div>
+        <div id="sel-desc" style="font-size:14px; opacity:.9;">คลิกที่ชิ้นส่วนของกราฟเพื่อดูรายละเอียด…</div>
+      </div>
 
-    <div class="card">
-      <div style="font-size:14px; margin-bottom:6px;">Legend (Floors)</div>
-      <div class="legend" id="legend"></div>
-    </div>
+      <div class="card">
+        <div style="font-size:14px; margin-bottom:8px;">Quick KPIs</div>
+        <div class="kpi" id="kpis"></div>
+      </div>
 
-    <div class="footer">Neon Sunburst • Click to drill, Double-click center to zoom out</div>
+      <div class="card">
+        <div style="font-size:14px; margin-bottom:6px;">Legend (Floors)</div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="footer">Neon Sunburst • Click to drill, Double-click center to zoom out</div>
+    </aside>
   </div>
 </div>
 
@@ -93,52 +150,29 @@
 /* ---------- Config: Google Sheet ---------- */
 const SHEET_ID   = "1pG8ldAgtHsOzlVxjITuBp2XCS77Sdk15fvmR-YU-MDg";
 const SHEET_NAME = "Data";
-const A1_RANGE   = "A1:Z1000"; // ครอบคลุมถึงคอลัมน์ V
+const A1_RANGE   = "A1:Z1000";
 
 /* ---------- Floors & Palette ---------- */
-// ลำดับชั้นตามที่กำหนด
 const floors = ["1st_Floor","M_Floor","2nd_Floor","3rd_Floor","4th_Floor","Roof_Level"];
-
-/* พาเลตล้ำสมัย (HSL Hues):
-   เหลือง(52) • ส้ม(28) • แดง(355) • เขียว(150) • ฟ้า(205) • ม่วง(275)
-   ใช้ฮิวต่อ "ชั้น" และปรับความเข้ม (Lightness) ตามปริมาณของค่าจริง */
-const floorHues = {
-  "1st_Floor": 52,   // Yellow
-  "M_Floor":   28,   // Orange
-  "2nd_Floor": 355,  // Red
-  "3rd_Floor": 150,  // Green
-  "4th_Floor": 205,  // Blue
-  "Roof_Level":275   // Purple
-};
-
-// Mapping แถว (row1-based) ตามที่ผู้ใช้กำหนด
-const floorRows = {
-  "1st_Floor": 3,
-  "M_Floor": 4,
-  "2nd_Floor": 5,
-  "3rd_Floor": 6,
-  "4th_Floor": 7,
-  "Roof_Level": 8
-};
-
-// Mapping คอลัมน์ตามตัวอักษร → ค่าที่ต้องอ่าน
+const floorHues = { "1st_Floor":52,"M_Floor":28,"2nd_Floor":355,"3rd_Floor":150,"4th_Floor":205,"Roof_Level":275 };
+const floorRows = { "1st_Floor":3,"M_Floor":4,"2nd_Floor":5,"3rd_Floor":6,"4th_Floor":7,"Roof_Level":8 };
 const colLetters = { CCTV:"F", Electrical:"K", Water:"O", Air:"V" };
 
 /* ---------- Systems ---------- */
 const systems = [
-  {key:"CCTV",       unit:"Units",       make:(f)=>randInt(75,100)},     // Online %
-  {key:"Electrical", unit:"kW",      make:(f)=>randFloat(25,180)},   // Power (ต่ำดีกว่าใน composite)
-  {key:"Water",      unit:"L",       make:(f)=>randFloat(50,1200)},  // Usage (ต่ำดีกว่าใน composite)
-  {key:"Air",        unit:"µg/m³",   make:(f)=>randFloat(10,120)}    // PM2.5 (ต่ำดีกว่า)
+  {key:"CCTV",       unit:"%",       make:()=>randInt(75,100)},   // Online %
+  {key:"Electrical", unit:"kW",      make:()=>randFloat(25,180)},
+  {key:"Water",      unit:"L",       make:()=>randFloat(50,1200)},
+  {key:"Air",        unit:"µg/m³",   make:()=>randFloat(10,120)}
 ];
 
 function randFloat(a,b){return +(Math.random()*(b-a)+a).toFixed(1)}
 function randInt(a,b){return Math.floor(Math.random()*(b-a+1))+a}
 
 /* ---------- Data Store ---------- */
-let dataStore = {}; // { floor: { CCTV, Electrical, Water, Air } }
+let dataStore = {};
 
-/* ---------- Google Sheet Loader (via gviz) ---------- */
+/* ---------- Google Sheet Loader ---------- */
 async function loadFromSheet(){
   setStatus("Loading from Sheet…");
   try{
@@ -146,7 +180,6 @@ async function loadFromSheet(){
     const res = await fetch(url);
     if(!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
-    // gviz response is JS wrapped: google.visualization.Query.setResponse({...});
     const json = JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}')+1));
     const table = json.table;
     dataStore = buildDataFromTable(table);
@@ -159,12 +192,9 @@ async function loadFromSheet(){
 }
 
 function letterToIndex(letter){
-  // A→0, B→1, ... Z→25, AA→26, ...
   letter = String(letter).toUpperCase();
   let idx = 0;
-  for(let i=0;i<letter.length;i++){
-    idx = idx*26 + (letter.charCodeAt(i) - 64);
-  }
+  for(let i=0;i<letter.length;i++){ idx = idx*26 + (letter.charCodeAt(i) - 64); }
   return idx-1;
 }
 
@@ -200,25 +230,16 @@ function createRandomData(){
 }
 
 /* ---------- Composite Score ---------- */
-// 0..100 (bigger = better)
 function normalizeForComposite(key, v){
   if(key==="CCTV"){ return v } // already %
-  if(key==="Electrical"){ // lower is better → invert
-    const min=25, max=180; return clamp01(1-(v-min)/(max-min))*100;
-  }
-  if(key==="Water"){ // lower better
-    const min=50, max=1200; return clamp01(1-(v-min)/(max-min))*100;
-  }
-  if(key==="Air"){ // PM2.5: lower better
-    const min=5, max=150; return clamp01(1-(v-min)/(max-min))*100;
-  }
+  if(key==="Electrical"){ const min=25, max=180; return clamp01(1-(v-min)/(max-min))*100; }
+  if(key==="Water"){ const min=50, max=1200; return clamp01(1-(v-min)/(max-min))*100; }
+  if(key==="Air"){ const min=5, max=150; return clamp01(1-(v-min)/(max-min))*100; }
   return 0;
 }
-
 function clamp01(x){ return Math.max(0, Math.min(1, x)); }
 
 /* ---------- Color Utils ---------- */
-// HSL → HEX helper
 function hslToHex(h, s, l){
   h = (h%360+360)%360; s=clamp01(s); l=clamp01(l);
   const c=(1-Math.abs(2*l-1))*s, x=c*(1-Math.abs((h/60)%2-1)), m=l-c/2;
@@ -229,91 +250,76 @@ function hslToHex(h, s, l){
   const R=Math.round((r+m)*255), G=Math.round((g+m)*255), B=Math.round((b+m)*255);
   return '#'+[R,G,B].map(v=>v.toString(16).padStart(2,'0')).join('');
 }
-
-// intensity ∈ [0..1] → Lightness [0.26..0.74] (ค่ามาก → เข้ม)
 function colorBy(hue, intensity){
-  const l = 0.74 - 0.48*clamp01(intensity); // 0→อ่อน, 1→เข้ม
+  const l = 0.74 - 0.48*clamp01(intensity);
   const s = 0.92;
   return hslToHex(hue, s, l);
 }
 
 /* ---------- Sunburst Builder ---------- */
-// ช่วยบอกว่าโหมดนี้ใช้ metric อะไร (composite = null)
 function getMetricKey(viewMode){
   switch(viewMode){
     case 'energy':   return 'Electrical';
     case 'water':    return 'Water';
     case 'air':      return 'Air';
     case 'security': return 'CCTV';
-    default:         return null; // composite
+    default:         return null;
   }
 }
 
 function buildSunburst(viewMode){
-  const metricKey = getMetricKey(viewMode); // ถ้าไม่ใช่ composite → มีชื่อคีย์
+  const metricKey = getMetricKey(viewMode);
   const labels=[], ids=[], parents=[], values=[], colors=[], custom=[];
   const root = "Building";
   labels.push(root); ids.push(root); parents.push(""); values.push(0); colors.push("#0b0f13"); custom.push({type:"root"});
 
-  // รวบรวมค่าเฉพาะ metric ที่ต้องใช้ (หรือทุกอัน ถ้า composite) เพื่อทำสเกลเข้ม/อ่อน
   const perSystemVals = [];
   const perFloorTotals = [];
 
   floors.forEach(f=>{
     systems.forEach(s=>{
-      if (metricKey && s.key !== metricKey) return; // ⬅️ กรอง: ถ้าไม่ใช่ metric ของโหมดนี้ ข้ามไป
+      if (metricKey && s.key !== metricKey) return;
       const raw = dataStore[f]?.[s.key] ?? 0;
 
       let v = 0;
-      if(viewMode==="energy")    v = raw;
-      else if(viewMode==="water")   v = raw;
-      else if(viewMode==="air")     v = Math.max(0, 200 - raw); // PM2.5 ยิ่งน้อยยิ่งดี → ชิ้นใหญ่
-      else if(viewMode==="security")v = raw;
-      else /* composite */         v = normalizeForComposite(s.key, raw);
+      if(viewMode==="energy"||viewMode==="water"||viewMode==="security") v = raw;
+      else if(viewMode==="air") v = Math.max(0, 200 - raw);
+      else v = normalizeForComposite(s.key, raw);
 
-      // กัน wedge หายถ้าค่าเป็นศูนย์ (ตามต้องการ)
       if(v<=0) v = 0.0001;
-
       perSystemVals.push({floor:f, key:s.key, value:v, raw});
     });
   });
 
-  // รวมต่อชั้นจากเฉพาะ metric ที่เลือก (หรือทุกอันถ้า composite)
   floors.forEach(f=>{
     const sum = perSystemVals.filter(x=>x.floor===f).reduce((a,x)=>a+x.value,0);
     perFloorTotals.push({floor:f, value: sum || 0.0001});
   });
 
-  const minSys   = Math.min(...perSystemVals.map(x=>x.value));
-  const maxSys   = Math.max(...perSystemVals.map(x=>x.value));
-  const minFloor = Math.min(...perFloorTotals.map(x=>x.value));
-  const maxFloor = Math.max(...perFloorTotals.map(x=>x.value));
+  const minSys=Math.min(...perSystemVals.map(x=>x.value));
+  const maxSys=Math.max(...perSystemVals.map(x=>x.value));
+  const minFloor=Math.min(...perFloorTotals.map(x=>x.value));
+  const maxFloor=Math.max(...perFloorTotals.map(x=>x.value));
 
-  // Floor nodes (สีตามชั้น + ความเข้มตาม total)
   floors.forEach(f=>{
     const total = perFloorTotals.find(x=>x.floor===f)?.value ?? 0.0001;
     const intensity = (total - minFloor) / Math.max(1e-9, (maxFloor - minFloor));
     const hue = floorHues[f];
     const floorColor = colorBy(hue, intensity);
-
     labels.push(f); ids.push(f); parents.push(root);
     values.push(total); colors.push(floorColor); custom.push({type:"floor", floor:f});
   });
 
-  // System children (เฉพาะ metric ที่เลือก หรือครบถ้า composite)
   floors.forEach(f=>{
     const hue = floorHues[f];
     systems.forEach(s=>{
-      if (metricKey && s.key !== metricKey) return; // ⬅️ กรองอีกชั้นตอนวาด
+      if (metricKey && s.key !== metricKey) return;
       const raw = dataStore[f]?.[s.key] ?? 0;
 
       let val = 0;
-      if(viewMode==="energy")    val = raw;
-      else if(viewMode==="water")   val = raw;
-      else if(viewMode==="air")     val = Math.max(0, 200 - raw);
-      else if(viewMode==="security")val = raw;
-      else /* composite */         val = normalizeForComposite(s.key, raw);
-
+      if(viewMode==="energy"||viewMode==="water"||viewMode==="security") val = raw;
+      else if(viewMode==="air") val = Math.max(0, 200 - raw);
+      else val = normalizeForComposite(s.key, raw);
       if(val<=0) val = 0.0001;
 
       const intensity = (val - minSys) / Math.max(1e-9, (maxSys - minSys));
@@ -328,17 +334,12 @@ function buildSunburst(viewMode){
     });
   });
 
-  // root total = รวมของทุกชั้น (จาก metric ที่เลือกแล้ว)
   const rootIdx = labels.indexOf(root);
-  const sumRoot = floors.reduce((a,f)=>{
-    const idx = labels.indexOf(f);
-    return a + (idx>=0 ? values[idx] : 0);
-  }, 0);
+  const sumRoot = floors.reduce((a,f)=>a + (values[labels.indexOf(f)] || 0), 0);
   values[rootIdx] = sumRoot;
 
   return {labels, ids, parents, values, colors, custom};
 }
-
 
 /* ---------- Plotly Sunburst ---------- */
 const layout = {
@@ -356,10 +357,9 @@ const layout = {
 };
 
 let viewMode = "composite";
-render(viewMode); // แรกเริ่มจะ render จาก dataStore (ซึ่งยังว่าง) → แล้ว sync ทับ
+render(viewMode);
 
 function render(mode){
-  // ถ้า dataStore ว่าง ให้สร้างสุ่มครั้งแรก (กันกรณี render ก่อนโหลดเสร็จ)
   if(Object.keys(dataStore).length === 0){ dataStore = createRandomData(); }
 
   const sb = buildSunburst(mode);
@@ -415,16 +415,14 @@ function buildLegend(){
   const lg = document.getElementById('legend');
   lg.innerHTML = floors.map(f=>{
     const hue = floorHues[f];
-    const c = midColor(hue);
+    const c = midColor(h);
     return `<div class="row"><span class="dot" style="background:${c}; color:${c}"></span>${f}</div>`;
   }).join('');
 }
 
 function updateKPIs(mode){
   const sums = {CCTV:0, Electrical:0, Water:0, Air:0};
-  floors.forEach(f=>{
-    systems.forEach(s=>{ sums[s.key]+=(dataStore[f]?.[s.key] ?? 0); });
-  });
+  floors.forEach(f=>{ systems.forEach(s=>{ sums[s.key]+=(dataStore[f]?.[s.key] ?? 0); }); });
 
   const out = [];
   if(mode==="energy"){
@@ -436,16 +434,16 @@ function updateKPIs(mode){
     out.push({label:'Avg PM2.5', val:`${avg.toFixed(0)} µg/m³`});
   }else if(mode==="security"){
     const avg = sums.CCTV / floors.length;
-    out.push({label:'CCTV Online', val:`${sums.toFixed(0)} %`});
+    out.push({label:'CCTV Online', val:`${avg.toFixed(0)} %`});
   }else{
-    const avgCCTV = (sums.CCTV).toFixed(0);
-    const totKW = (sums.Electrical).toFixed(1);
-    const totL = (sums.Water).toFixed(0);
-    const avgPM = (sums.Air/floors.length).toFixed(0);
-    out.push({label:'CCTV Online', val:`${avgCCTV} Units`});
-    out.push({label:'Total',    val:`${totKW} kW`});
-    out.push({label:'Water',   val:`${totL} L`});
-    out.push({label:'Avg PM2.5',   val:`${avgPM} µg/m³`});
+    const avgCCTV = (sums.CCTV / floors.length).toFixed(0);
+    const totKW   = (sums.Electrical).toFixed(1);
+    const totL    = (sums.Water).toFixed(0);
+    const avgPM   = (sums.Air/floors.length).toFixed(0);
+    out.push({label:'CCTV Online', val:`${avgCCTV} %`});
+    out.push({label:'Total Power', val:`${totKW} kW`});
+    out.push({label:'Total Water', val:`${totL} L`});
+    out.push({label:'Avg PM2.5',  val:`${avgPM} µg/m³`});
   }
   const box = document.getElementById('kpis');
   box.innerHTML = out.map(k=>`<div class="box"><div style="opacity:.75">${k.label}</div><div style="font-size:18px; color:#7DF9FF">${k.val}</div></div>`).join('');
@@ -457,24 +455,19 @@ document.getElementById('view').addEventListener('change', e=>{
   render(viewMode);
   setSelected('—','คลิกที่ชิ้นส่วนของกราฟเพื่อดูรายละเอียด…');
 });
-
 document.getElementById('randomize').addEventListener('click', ()=>{
   dataStore = createRandomData();
   render(viewMode);
   setSelected('—','สุ่มค่าข้อมูลใหม่แล้ว');
 });
-
 document.getElementById('sync').addEventListener('click', async ()=>{
   await loadFromSheet();
   render(viewMode);
   setSelected('—','ดึงข้อมูลจากชีตล่าสุดแล้ว');
 });
 
-/* ---------- Init: โหลดชีตทันทีตอนเริ่ม ---------- */
-(async ()=>{
-  await loadFromSheet();
-  render(viewMode);
-})();
+/* ---------- Init ---------- */
+(async ()=>{ await loadFromSheet(); render(viewMode); })();
 
 /* ---------- UI Helper ---------- */
 function setStatus(msg){
